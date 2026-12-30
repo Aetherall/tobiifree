@@ -72,6 +72,33 @@ nix build .#tobiifree-demo     # static SPA (deployable to any web server)
 | Tobii Eye Tracker 5 (runtime) | `2104:0313` | Working — gaze, calibration, display area |
 | Tobii Eye Tracker 5 (bootloader) | `2104:0102` | DFU flash only |
 
+## Troubleshooting
+
+### Gaze frames arrive, but the eyes are never detected
+
+If samples keep coming (about 33 per second) while `validity_L` and `validity_R` stay at 4, check the display area first. After a power cycle or USB reset the ET5 forgets it and can report a tiny one, for example 4 × 4 mm. With that area it does not track.
+
+- **Browser demo, `tobiifreed` and `tobiifree-overlay`** detect the tiny area and restore one. Check that it matches your screen.
+- **SDK over USB (`Tobii.fromUsb()`)** reads the area but does not restore it. Do it after connecting:
+
+```ts
+const area = tracker.displayArea ?? await tracker.getDisplayArea();
+const width = Math.abs(area.tr.x - area.tl.x);
+const height = Math.abs(area.tl.y - area.bl.y);
+if (width < 50 || height < 50) {
+  // Example values in mm, relative to the tracker: use your own screen.
+  await tracker.setDisplayAreaCorners({
+    tl: { x: -200, y: 300, z: 0 },
+    tr: { x: 200, y: 300, z: 0 },
+    bl: { x: -200, y: 0, z: 0 },
+  });
+}
+```
+
+If you write your own client, also run the realm step (hello → realm → subscribe) on every connection. Without it, frames can arrive with no eyes after a reset.
+
+If it still fails, connect the tracker directly to the computer instead of through a dock or hub.
+
 ## License
 
 [GPL-3.0](LICENSE)
